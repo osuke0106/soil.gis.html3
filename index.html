@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>土壌調査（ECODRR）Web GIS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <link rel="stylesheet" href="./assets/css/style.css">
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<div id="editScreen" class="dashboard-overlay" style="display:none;">
+  <div class="dashboard-content">
+    <div class="dashboard-header">
+      <h2>データ登録・編集</h2>
+      <button id="cancelEditBtn" class="close-btn" style="background:#999;">キャンセル</button>
+    </div>
+
+    <form id="editForm">
+      <div class="card full-width">
+        <h3>① 現場写真</h3>
+        <input type="file" id="input_photo" accept="image/*">
+        <div style="margin-top:10px;">
+          <img id="preview_photo" src="" style="max-width:200px; display:none; border:1px solid #ccc;">
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card">
+          <h3>② 基本情報</h3>
+          <div class="row-input"><label>ID</label><span id="disp_field_id" style="font-weight:bold;">(自動)</span></div>
+          <div class="row-input"><label>場所名</label><input type="text" id="input_place_name" style="width:100%;"></div>
+          <div class="row-input"><label>固定説明</label><input type="text" id="input_description" style="width:100%;"></div>
+          <div class="row-input"><label>採取日</label><input type="date" id="input_date" style="width:100%;"></div>
+        </div>
+        
+        <div class="card">
+          <h3>③ 化学性評価（数値入力）</h3>
+          <div class="row-input"><label>EC</label><input type="number" step="0.01" id="input_ec"></div>
+          <div class="row-input"><label>pH</label><input type="number" step="0.1" id="input_ph"></div>
+          <div class="row-input"><label>CEC</label><input type="number" step="0.1" id="input_cec"></div>
+          <div class="row-input"><label>H</label><input type="number" step="0.01" id="input_h"></div>
+          <div class="row-input"><label>C</label><input type="number" step="0.01" id="input_c"></div>
+          <div class="row-input"><label>N</label><input type="number" step="0.01" id="input_n"></div>
+        </div>
+        
+        <div class="card">
+          <h3>④ 物理・生物性評価</h3>
+          <div class="row-input"><label>硬度</label><input type="number" step="0.1" id="input_hardness"></div>
+          <div class="row-input"><label>疎水性</label><input type="number" step="0.1" id="input_hydrophobicity"></div>
+          <div class="row-input"><label>団粒</label><input type="number" step="0.1" id="input_aggregate"></div>
+          <div class="row-input"><label>有機物量</label><input type="number" step="0.1" id="input_organic"></div>
+          <div class="row-input"><label>BIOTREX</label><input type="number" step="1" id="input_biotrex"></div>
+        </div>
+        
+        <div class="card full-width">
+          <h3>⑤ 分析結果</h3>
+          <label>主な課題</label><textarea id="input_issues" rows="3" style="width:100%;"></textarea>
+          <label>改善策</label><textarea id="input_solutions" rows="3" style="width:100%;"></textarea>
+        </div>
+      </div>
+
+      <div style="margin-top:20px; text-align:center;">
+        <button type="button" id="saveBtn" style="background:#0a66c2; color:white; padding:12px 40px; border:none; border-radius:8px; font-size:16px; cursor:pointer; font-weight:bold;">
+          保存してダッシュボードへ
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="dashboardScreen" class="dashboard-overlay" style="display:none;">
+  <div class="dashboard-content">
+    <div class="dashboard-header">
+      <h2>詳細データ: <span id="db_field_id"></span></h2>
+      <button id="closeDashboardBtn" class="close-btn">地図に戻る</button>
+      <button id="editBtn" class="edit-btn" style="margin-left:10px;">編集</button>
+    </div>
+    
+    <div class="photo-area" style="text-align:center; margin-bottom:15px; display:none;" id="db_photo_container">
+      <img id="db_photo_img" src="" style="max-width:100%; max-height:300px; border-radius:8px; border:2px solid #ccc;">
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card">
+        <h3>基本情報</h3>
+        <table>
+          <tr><th>場所名</th><td id="db_place_name"></td></tr>
+          <tr><th>固定説明</th><td id="db_description"></td></tr>
+          <tr><th>採取日</th><td id="db_date"></td></tr>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>化学性評価</h3>
+        <div class="gauge-grid">
+          <div class="gauge-item">
+            <div class="gauge-chart">
+              <svg viewBox="0 0 100 60">
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-bg" />
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-fill" id="gauge_ec_path" />
+                <text x="50" y="45" class="gauge-val" id="gauge_ec_val">-</text>
+                <text x="50" y="58" class="gauge-label">EC</text>
+              </svg>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-chart">
+              <svg viewBox="0 0 100 60">
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-bg" />
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-fill" id="gauge_ph_path" />
+                <text x="50" y="45" class="gauge-val" id="gauge_ph_val">-</text>
+                <text x="50" y="58" class="gauge-label">pH</text>
+              </svg>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-chart">
+              <svg viewBox="0 0 100 60">
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-bg" />
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-fill" id="gauge_cec_path" />
+                <text x="50" y="45" class="gauge-val" id="gauge_cec_val">-</text>
+                <text x="50" y="58" class="gauge-label">CEC</text>
+              </svg>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-chart">
+              <svg viewBox="0 0 100 60">
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-bg" />
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-fill" id="gauge_h_path" />
+                <text x="50" y="45" class="gauge-val" id="gauge_h_val">-</text>
+                <text x="50" y="58" class="gauge-label">H</text>
+              </svg>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-chart">
+              <svg viewBox="0 0 100 60">
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-bg" />
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-fill" id="gauge_c_path" />
+                <text x="50" y="45" class="gauge-val" id="gauge_c_val">-</text>
+                <text x="50" y="58" class="gauge-label">C</text>
+              </svg>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-chart">
+              <svg viewBox="0 0 100 60">
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-bg" />
+                <path d="M10,50 A40,40 0 1,1 90,50" class="gauge-fill" id="gauge_n_path" />
+                <text x="50" y="45" class="gauge-val" id="gauge_n_val">-</text>
+                <text x="50" y="58" class="gauge-label">N</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>物理・生物性</h3>
+        <table>
+          <tr><th>硬度</th><td id="db_hardness"></td></tr>
+          <tr><th>疎水性</th><td id="db_hydrophobicity"></td></tr>
+          <tr><th>団粒</th><td id="db_aggregate"></td></tr>
+          <tr><th>有機物量</th><td id="db_organic"></td></tr>
+          <tr class="highlight"><th>BIOTREX</th><td id="db_biotrex" style="font-weight:bold;"></td></tr>
+        </table>
+      </div>
+
+      <div class="card full-width">
+        <h3>分析結果</h3>
+        <div class="text-block">
+          <label>主な課題</label>
+          <div id="db_issues"></div>
+        </div>
+        <div class="text-block">
+          <label>改善策</label>
+          <div id="db_solutions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="panel">
+  <button id="togglePanelBtn" class="toggle-panel-btn">◀</button>
+
+  <div class="panel-content">
+  <h3>土壌調査（ECODRR）Web GIS</h3>
+
+  <div class="group">
+    <b>都道府県</b>
+    <div id="prefTabs" class="tabs"></div>
+  </div>
+
+  <div class="group">
+    <b>市区町村</b>
+    <div id="cityTabs" class="tabs subtabs"></div>
+  </div>
+
+  <div class="group">
+    <b>背景（OpenStreetMap）</b>
+    <div class="row">
+      <label>透明度</label>
+      <input id="baseOpacity" type="range" min="0" max="1" step="0.05" value="1">
+    </div>
+  </div>
+
+  <div class="group">
+    <b>タイルレイヤ（市域マスク適用）</b>
+
+    <div class="row"><input type="checkbox" id="twiToggle"><label for="twiToggle">TWI（湿潤度）</label></div>
+    <div class="row"><label class="small">透明度</label><input id="twiOpacity" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="row"><label class="small">Hue</label><input id="twiHue" type="range" min="0" max="360" value="0"></div>
+    <div class="row"><label class="small">Sat</label><input id="twiSat" type="range" min="0" max="4" step="0.1" value="1"></div>
+    <div class="row"><label class="small">Bri</label><input id="twiBri" type="range" min="0.3" max="2" step="0.1" value="1"></div>
+
+    <div class="row"><input type="checkbox" id="handToggle"><label for="handToggle">HAND（鉛直距離）</label></div>
+    <div class="row"><label class="small">透明度</label><input id="handOpacity" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="row"><label class="small">Hue</label><input id="handHue" type="range" min="0" max="360" value="0"></div>
+    <div class="row"><label class="small">Sat</label><input id="handSat" type="range" min="0" max="4" step="0.1" value="1"></div>
+    <div class="row"><label class="small">Bri</label><input id="handBri" type="range" min="0.3" max="2" step="0.1" value="1"></div>
+
+    <div class="row"><input type="checkbox" id="tikeiToggle"><label for="tikeiToggle">地形・地質等から期待される雨水浸透機能</label></div>
+    <div class="row"><label class="small">透明度</label><input id="tikeiOpacity" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="row"><label class="small">Hue</label><input id="tikeiHue" type="range" min="0" max="360" value="0"></div>
+    <div class="row"><label class="small">Sat</label><input id="tikeiSat" type="range" min="0" max="4" step="0.1" value="1"></div>
+    <div class="row"><label class="small">Bri</label><input id="tikeiBri" type="range" min="0.3" max="2" step="0.1" value="1"></div>
+
+    <div class="row"><input type="checkbox" id="keikanToggle"><label for="keikanToggle">自然的景観</label></div>
+    <div class="row"><label class="small">透明度</label><input id="keikanOpacity" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="row"><label class="small">Hue</label><input id="keikanHue" type="range" min="0" max="360" value="0"></div>
+    <div class="row"><label class="small">Sat</label><input id="keikanSat" type="range" min="0" max="4" step="0.1" value="1"></div>
+    <div class="row"><label class="small">Bri</label><input id="keikanBri" type="range" min="0.3" max="2" step="0.1" value="1"></div>
+
+    <div class="row"><input type="checkbox" id="suidenToggle"><label for="suidenToggle">水田占有率</label></div>
+    <div class="row"><label class="small">透明度</label><input id="suidenOpacity" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="row"><label class="small">Hue</label><input id="suidenHue" type="range" min="0" max="360" value="0"></div>
+    <div class="row"><label class="small">Sat</label><input id="suidenSat" type="range" min="0" max="4" step="0.1" value="1"></div>
+    <div class="row"><label class="small">Bri</label><input id="suidenBri" type="range" min="0.3" max="2" step="0.1" value="1"></div>
+
+    <div class="group">
+      <b>凡例</b>
+      <div id="legends"></div>
+    </div>
+  </div>
+
+  <div class="group">
+    <b>地区（区境・ポイント）</b>
+    <div id="districtList"></div>
+    </div>
+    
+    <div class="row small" style="margin-top:8px;">
+      <label>ポイント色</label>
+      <input id="pointColor" type="color" value="#ffaa00">
+      <label style="width:auto;">サイズ</label>
+      <input id="pointSize" type="range" min="4" max="14" step="1" value="8" style="flex:1;">
+    </div>
+    <div class="row small">
+      <label style="width:auto;"><input type="radio" name="ptMode" value="ec" checked> ECスケール</label>
+      <label style="width:auto;"><input type="radio" name="ptMode" value="mono"> 単色</label>
+    </div>
+  </div>
+</div>
+
+<script src="./assets/js/masked-tile.js"></script>
+<script src="./assets/js/app.js"></script>
+</body>
+</html>
